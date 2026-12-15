@@ -1,0 +1,5 @@
+{% if frp_awg_relay %}
+{{ {'Private': frp_awg.relay.Private, 'Peer': frp_awg.relay.Peer, 'Header': frp_awg.header, 'TCP': frp_server_port, 'UDP': frp_awg_port} | to_json }}
+{% else %}
+{{ {'Private': frp_awg.client.Private, 'Peer': frp_awg.client.Peer, 'Header': frp_awg.header, 'TCP': frp_forward_port, 'Endpoint': frp_server_address ~ ':' ~ frp_awg_port} | to_json }}
+{% endif %}

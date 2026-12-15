@@ -127,3 +127,16 @@
     state: started
     daemon_reload: true
 
+
+- name: Inspect the optional AmneziaWG relay
+  ansible.builtin.stat:
+    path: /etc/systemd/system/rbridge-awg.service
+  register: frp_previous_awg
+  when: frp_transport == 'ssh'
+
+- name: Retire the AmneziaWG listener when returning to SSH
+  ansible.builtin.systemd_service:
+    name: rbridge-awg
+    state: stopped
+    enabled: false
+  when: frp_transport == 'ssh' and frp_previous_awg.stat.exists

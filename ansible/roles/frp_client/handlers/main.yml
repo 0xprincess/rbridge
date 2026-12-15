@@ -8,13 +8,13 @@
 
 - name: Restart FRP transport
   ansible.builtin.systemd_service:
-    name: rbridge-transport
+    name: "{{ frp_transport_unit }}"
     daemon_reload: true
     state: restarted
 
 - name: Restart FRP client
   listen: Restart FRP authentication
   ansible.builtin.systemd_service:
-    name: rbridge-client
+    name: "{{ frp_client_unit }}"
     daemon_reload: true
     state: restarted

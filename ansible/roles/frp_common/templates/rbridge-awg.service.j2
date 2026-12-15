@@ -1,0 +1,25 @@
+[Unit]
+Description=rbridge AmneziaWG {{ 'relay' if frp_awg_relay else 'transport' }}
+Wants=network-online.target{{ '' if frp_awg_relay else ' rbridge-awg-client.service' }}
+After=network-online.target
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+User={{ frp_service_user }}
+Group={{ frp_service_user }}
+UnsetEnvironment=HTTP_PROXY HTTPS_PROXY ALL_PROXY http_proxy https_proxy all_proxy
+StandardInput=file:/etc/rbridge/awg.json
+ExecStart=/usr/local/lib/rbridge/awg-bridge
+Restart=always
+RestartSec=3
+NoNewPrivileges=true
+CapabilityBoundingSet=
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

@@ -42,6 +42,39 @@ def config():
                               "relay_port": 12080, "hostname": "app.relay-ip.rbr.sh", "access": {"mode": "public"}}]}
 
 
+class TransportTests(unittest.TestCase):
+    def setUp(self):
+        def field(index):
+            return hashlib.sha256(str(index).encode()).hexdigest()
+        self.awg = {
+            "header": field(0), "binary": "/private/awg-bridge",
+            "architecture": "x86_64", "sha256": field(1),
+            "client": {"Private": field(2), "Peer": field(3)},
+            "relay": {"Private": field(4), "Peer": field(5)},
+        }
+        self.options = dict(config(), frp_transport="amneziawg",
+                            frp_server_address="192.0.2.1", frp_awg=self.awg)
+
+    def test_selecting_transport_preserves_publications(self):
+        self.assertEqual(tunnel.validate_config(config()), tunnel.validate_config(self.options))
+
+    def test_bad_settings_fail_without_secrets(self):
+        for change in ({"frp_transport": "other"}, {"frp_awg": None},
+                       {"frp_awg_port": True}, {"frp_awg_port": 65536},
+                       {"frp_server_address": "example.invalid"},
+                       {"frp_awg": dict(self.awg, client=self.awg["relay"])}):
+            with self.assertRaises(ValueError) as caught:
+                tunnel.validate_config({**self.options, **change})
+            self.assertNotIn(self.awg["header"], str(caught.exception))
+
+    def test_transport_health_uses_selected_unit(self):
+        with patch.object(tunnel.subprocess, "run") as run:
+            run.return_value = subprocess.CompletedProcess([], 0, stdout=b"active")
+            for transport, name in (("amneziawg", "rbridge-awg"), ("ssh", "rbridge-transport")):
+                self.assertEqual(tunnel.transport_state(2, transport), "active")
+                self.assertEqual(run.call_args.args[0][-1], name + ".service")
+
+
 @contextmanager
 def http_server(code=200, body=b"ok", headers=None):
     requests = []

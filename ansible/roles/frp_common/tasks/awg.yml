@@ -1,0 +1,43 @@
+---
+- name: Copy the verified AmneziaWG executable
+  ansible.builtin.copy:
+    src: "{{ frp_awg.binary }}"
+    dest: /usr/local/lib/rbridge/awg-bridge
+    owner: root
+    group: root
+    mode: "0755"
+  register: frp_awg_executable
+
+- name: Apply the managed executable label
+  ansible.builtin.command: restorecon -v /usr/local/lib/rbridge/awg-bridge
+  when: frp_selinux
+  register: frp_awg_label
+  changed_when: frp_awg_label.stdout | length > 0
+
+- name: Install only this host's peer settings
+  ansible.builtin.template:
+    src: awg.json.j2
+    dest: /etc/rbridge/awg.json
+    owner: root
+    group: root
+    mode: "0600"
+  register: frp_awg_settings
+  no_log: true
+  diff: false
+
+- name: Install unprivileged AmneziaWG service
+  ansible.builtin.template:
+    src: rbridge-awg.service.j2
+    dest: /etc/systemd/system/rbridge-awg.service
+    owner: root
+    group: root
+    mode: "0644"
+  register: frp_awg_service
+
+- name: Enable the AmneziaWG relay
+  ansible.builtin.systemd_service:
+    name: rbridge-awg
+    daemon_reload: true
+    enabled: true
+    state: "{{ 'restarted' if frp_awg_executable.changed or frp_awg_settings.changed or frp_awg_service.changed else 'started' }}"
+  when: frp_awg_relay

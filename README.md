@@ -19,10 +19,9 @@ clients need no tunnel-specific software.
 rbridge runs on modern systemd Linux distributions, including WSL2, and
 publishes web applications and TCP services with
 [FRP](https://github.com/fatedier/frp). </br>
-*Ansible* manages FRP over an
-outbound, host-pinned SSH connection; systemd reconnects it. </br>
-*Caddy* publishes HTTPS, with optional Basic authentication or OIDC browser login. The
-origin-to-relay transport is direct SSH. Native SSH clients on filtered
+*Ansible* manages FRP over host-pinned SSH by default or an optional
+[AmneziaWG 3.1 transport](tools/awg-bridge/README.md). Systemd reconnects it. </br>
+*Caddy* publishes HTTPS, with optional Basic authentication or OIDC browser login. Native SSH clients on filtered
 networks can use an [explicit SOCKS access profile](docs/operations.md#native-ssh-access-on-filtered-networks).
 
 
@@ -39,7 +38,7 @@ flowchart LR
     visitor[TCP client] -->|explicit public port| socket[Socket proxy]
     web --> loopback[Relay-local FRP service ports]
     socket --> loopback
-    client[Linux / WSL FRP client] -->|outbound encrypted SSH| relay[Restricted relay account]
+    client[Linux / WSL FRP client] -->|SSH or AmneziaWG| relay[Relay transport]
     relay -->|loopback control port| loopback
     loopback -. reverse tunnel .-> client
     client --> backend[Configured application backends]
@@ -64,7 +63,7 @@ flowchart LR
   GitHub Actions relay deployment. Optional Windows logon startup keeps WSL alive.
 
 All raw FRP service ports and management APIs stay on relay/client loopback.
-Only explicit TCP publications and Caddy's web listeners are public. A web
+AmneziaWG adds one encrypted UDP listener on the relay. A web
 application has no public raw port that could bypass its access policy.
 
 ## Install the CLI
@@ -258,7 +257,7 @@ git config --local commit.gpgsign false
 rbridge is a deployment and publishing layer around
 [FRP](https://github.com/fatedier/frp), the fast reverse proxy by
 [fatedier](https://github.com/fatedier) and its contributors. FRP's `frps` and
-`frpc` carry every tunnelled connection; rbridge supplies the SSH transport,
+`frpc` carry every tunnelled connection; rbridge supplies the transport,
 HTTPS ingress, access policies and deployment automation around them.
 [Caddy](https://caddyserver.com) and
 [oauth2-proxy](https://github.com/oauth2-proxy/oauth2-proxy) provide HTTPS and

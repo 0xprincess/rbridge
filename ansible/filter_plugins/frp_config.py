@@ -240,10 +240,38 @@ def revision_token(base_token, services, oidc=None):
                     hashlib.sha256).hexdigest()
 
 
+def transport_error(transport, address, port, settings):
+    """Check optional transport inputs without logging values or reading files."""
+    if transport == "ssh":
+        return ""
+    if transport != "amneziawg":
+        return "frp_transport must be ssh or amneziawg."
+    try:
+        _port(port, "frp_awg_port")
+        if not isinstance(address, str) or not isinstance(ipaddress.ip_address(address), ipaddress.IPv4Address):
+            raise ValueError
+    except ValueError:
+        return "AmneziaWG requires a relay IPv4 address and an integer UDP port from 1024 to 65535."
+    if not isinstance(settings, dict) or not isinstance(settings.get("binary"), str) or not settings["binary"].startswith("/"):
+        return "Generate frp_awg with tools/awg-bridge/prepare.py using an absolute binary path."
+    if settings.get("architecture") not in ("x86_64", "aarch64"):
+        return "Unsupported AmneziaWG binary architecture."
+    values = [settings.get("header"), settings.get("sha256")]
+    for role in ("client", "relay"):
+        pair = settings.get(role)
+        if not isinstance(pair, dict):
+            return "Missing AmneziaWG peer settings."
+        values.extend([pair.get("Private"), pair.get("Peer")])
+    if not all(isinstance(v, str) and re.fullmatch(r"[a-f0-9]{64}", v) and int(v, 16) for v in values) or len(set(values)) != len(values):
+        return "Invalid or repeated AmneziaWG key or binary checksum."
+    return ""
+
+
 class FilterModule:
     def filters(self):
         return {
             "frp_normalize_services": normalize_services,
             "frp_service_error": service_error,
+            "frp_transport_error": transport_error,
             "frp_revision_token": revision_token,
         }

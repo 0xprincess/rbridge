@@ -27,6 +27,37 @@
       RedHat, Suse or Archlinux family on x86_64/aarch64.
   no_log: true
 
+- name: Validate the requested transport
+  ansible.builtin.assert:
+    that: frp_transport_validation == ''
+    fail_msg: "{{ frp_transport_validation }}"
+  vars:
+    frp_transport_validation: "{{ frp_transport | frp_transport_error(frp_server_address | default(''), frp_awg_port, frp_awg | default(none)) }}"
+
+- name: Check AmneziaWG artifacts on the controller before either host changes
+  when: frp_transport == 'amneziawg'
+  block:
+    - name: Hash the controller binary
+      ansible.builtin.stat:
+        path: "{{ frp_awg.binary }}"
+        checksum_algorithm: sha256
+      delegate_to: localhost
+      become: false
+      register: frp_awg_build
+      no_log: true
+
+    - name: Require a pinned executable and one matching architecture per pair
+      ansible.builtin.assert:
+        that:
+          - frp_awg_build.stat.isreg | default(false)
+          - frp_awg_build.stat.checksum == frp_awg.sha256
+          - groups['frp_servers'] | length == 1
+          - groups['frp_clients'] | length == 1
+          - groups['frp_servers'][0] != groups['frp_clients'][0]
+          - ansible_facts['architecture'] == frp_awg.architecture
+        fail_msg: Verify the pinned bridge binary, peer inventory and target architecture.
+      no_log: true
+
 - name: Validate listener port types and ranges
   ansible.builtin.assert:
     that:

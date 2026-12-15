@@ -7,9 +7,14 @@ maintainer channel before sharing details.
 
 ## Trust boundaries
 
-- The origin-to-relay channel is an authenticated, independently host-pinned
+- The default origin-to-relay channel is an authenticated, independently host-pinned
   outbound SSH connection. The relay account has one permitted loopback forwarding
   destination, no shell, and no remote/Unix-socket forwarding.
+- Optional AmneziaWG authenticates a single pair of peers over UDP. The
+  controller holds both private keys. Each host receives its own key, the
+  other peer's public key and a shared header key in root-only `awg.json`.
+  Only the encrypted UDP endpoint is exposed. Verify the bridge build before
+  provisioning and rotate both peers if the controller is compromised.
 - FRP control, service and authenticated status APIs are loopback-only. Explicit
   systemd socket proxies publish TCP services; Caddy alone publishes HTTP services.
   A web service must never acquire a public raw port that bypasses access policy.
@@ -19,7 +24,7 @@ maintainer channel before sharing details.
 - Caddy terminates public HTTPS. A relay administrator can read/modify web traffic;
   this is not browser-to-origin end-to-end encryption. HTTPS backend connections
   verify chain and hostname using normal OS trust. A plain HTTP LAN backend hop
-  is not protected by the origin-to-relay SSH channel.
+  is not protected by the origin-to-relay channel.
 - Public/application/Basic/OIDC policies are explicit per web application. Incoming
   spoofable identity and forwarding headers are removed. Application mode leaves
   authentication to the backend; Basic and OIDC are not blanket authorization for

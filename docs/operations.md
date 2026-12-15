@@ -119,7 +119,7 @@ repeat from an external client network to detect ingress firewall/filtering issu
 
 ## Native SSH access on filtered networks
 
-The public client-to-relay connection and the origin-to-relay SSH transport are
+The public client-to-relay connection and the origin-to-relay transport are
 different network legs. Successful login, `doctor`, or a transfer between VPSs
 does not establish that bulk traffic works from the workstation.
 
@@ -223,7 +223,7 @@ sudo ss -ltnp
 and OIDC listeners must be loopback. Public TCP sockets can remain listening
 while the origin is disconnected; their presence no longer proves registration.
 
-On the client:
+On the client with the default SSH transport:
 
 ```bash
 sudo systemctl status rbridge-transport rbridge-client --no-pager
@@ -233,10 +233,16 @@ sudo ss -tnp
 ```
 
 The managed `rbridge-sshd` unit exists only with `frp_managed_ssh: true`.
-Native host SSH is separate. The persistent outbound transport goes directly to
+Native host SSH is separate. The default outbound transport goes directly to
 the relay's SSH port; FRP connects to client loopback. Systemd clears proxy
 environment variables, and OpenSSH ignores user proxy configuration. Logs can
 contain endpoints, identities, OAuth URLs and filesystem paths; review privately.
+
+For [AmneziaWG](../tools/awg-bridge/README.md), check `rbridge-awg` on
+both peers and `rbridge-awg-client` on the origin. Check `ss -lun` on the
+relay for the UDP listener. Use the private config and `secrets.yml` for
+`doctor` so it selects `frpc-awg.toml`. Verify registrations and an actual
+transfer after a change. Switching transports can disconnect active clients.
 
 ## WSL startup
 

@@ -33,8 +33,8 @@ PORT_DEFAULTS = {
     "frp_client_admin_port": 17400, "frp_server_admin_port": 17401,
 }
 LOGS = {
-    "client": "sudo journalctl -u rbridge-transport -u rbridge-client -u rbridge-sshd --since '-10 min' --no-pager",
-    "server": "sudo journalctl -u rbridge-server -u rbridge-web -u 'rbridge-oidc-*' --since '-10 min' --no-pager",
+    "client": "sudo journalctl -u rbridge-transport -u rbridge-client -u rbridge-awg -u rbridge-awg-client -u rbridge-sshd --since '-10 min' --no-pager",
+    "server": "sudo journalctl -u rbridge-server -u rbridge-awg -u rbridge-web -u 'rbridge-oidc-*' --since '-10 min' --no-pager",
 }
 
 
@@ -55,6 +55,10 @@ def load_config(paths):
 
 
 def validate_config(config):
+    error = model.transport_error(config.get("frp_transport", "ssh"), config.get("frp_server_address"),
+                                  config.get("frp_awg_port", 51886), config.get("frp_awg"))
+    if error:
+        raise ValueError(error)
     managed = config.get("frp_managed_ssh", True)
     if type(managed) is not bool:
         raise ValueError("frp_managed_ssh must be a YAML boolean.")
@@ -80,7 +84,8 @@ def validate_config(config):
 
 def admin_settings(config, role, path=None):
     """Only loopback admin requests may carry the private API credentials."""
-    source = Path(path) if path else Path("/etc/rbridge/" + ("frpc.toml" if role == "client" else "frps.toml"))
+    client_file = "frpc-awg.toml" if config.get("frp_transport") == "amneziawg" else "frpc.toml"
+    source = Path(path) if path else Path("/etc/rbridge/" + (client_file if role == "client" else "frps.toml"))
     try:
         with source.open("rb") as stream:
             settings = tomllib.load(stream).get("webServer", {})
@@ -181,9 +186,10 @@ def registered_names(response, role):
     return {row["name"] for row in rows if isinstance(row.get("name"), str) and row.get("status") == expected and not row.get("err")}
 
 
-def transport_state(timeout):
+def transport_state(timeout, transport="ssh"):
+    unit = "rbridge-awg.service" if transport == "amneziawg" else "rbridge-transport.service"
     try:
-        result = subprocess.run(["systemctl", "is-active", "rbridge-transport.service"],
+        result = subprocess.run(["systemctl", "is-active", unit],
                                 stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=timeout, check=False)
     except (OSError, subprocess.TimeoutExpired):
         return "unknown"
@@ -239,14 +245,16 @@ def doctor(config, services, role, timeout=3, frp_config=None):
     except ValueError as error:
         registered = None
         registration_error = str(error)
-    state = transport_state(timeout) if role == "client" else "unknown"
+    transport = config.get("frp_transport", "ssh")
+    label = "AmneziaWG" if transport == "amneziawg" else "SSH"
+    state = transport_state(timeout, transport) if role == "client" or transport == "amneziawg" else "unknown"
     has_registered = registered is not None and any(service["name"] in registered for service in services)
-    if role == "client" and state == "stopped":
-        checks.append(check("transport", "fail", "SSH transport unit is not active.", LOGS[role]))
+    if state == "stopped":
+        checks.append(check("transport", "fail", f"{label} transport unit is not active.", LOGS[role]))
     elif has_registered:
-        checks.append(check("transport", "ok", "A configured proxy is registered over the SSH transport."))
+        checks.append(check("transport", "ok", f"A configured proxy is registered with {label} selected."))
     else:
-        checks.append(check("transport", "unknown", "No registered proxy proves end-to-end SSH transport; an active process or listener alone is insufficient.", "Inspect transport logs on the client: " + LOGS["client"]))
+        checks.append(check("transport", "unknown", "No registered proxy proves end-to-end transport; an active process or listener alone is insufficient.", "Inspect transport logs on the client: " + LOGS["client"]))
     for index, service in enumerate(services, 1):
         good = registered is not None and service["name"] in registered
         checks.append(check("registration", "ok" if good else "fail", "FRP reports this proxy registered." if good else registration_error if registered is None else "FRP does not report this proxy registered.", "" if good else LOGS[role], index))
@@ -371,7 +379,7 @@ def parser():
   python3 scripts/tunnel.py bulk-check --ssh-config /private/client.conf --host tunnel --size-mib 16 --json
   sudo python3 scripts/tunnel.py doctor --config /private/services.yml --role server --json
 Use flat Ansible variables, not inventory.yml. Repeated --config files overlay in order.
-The installed /etc/rbridge/frpc.toml or frps.toml supplies loopback admin credentials.
+The installed /etc/rbridge/frpc.toml, frpc-awg.toml or frps.toml supplies loopback admin credentials.
 If absent, supply secrets.yml too. Files and output should remain private.
 Doctor only reads status and makes bounded TCP connections / HTTP GET / requests.
 It never follows redirects, submits passwords, mutates services or completes OIDC login.
@@ -396,7 +404,7 @@ Logs (review privately; journals may contain endpoints):
         command.add_argument("--json", action="store_true", help="Emit safe machine-readable output; service numbers follow configuration order")
         if name == "doctor":
             command.add_argument("--role", required=True, choices=("client", "server"), help="Role installed on the machine running this command")
-            command.add_argument("--frp-config", metavar="FILE", help="Installed FRP TOML override (default /etc/rbridge/frpc.toml or frps.toml)")
+            command.add_argument("--frp-config", metavar="FILE", help="Installed FRP TOML override (default /etc/rbridge/frpc.toml, frpc-awg.toml or frps.toml)")
             command.add_argument("--timeout", type=float, default=3, help="Per-check wall-clock deadline in seconds, including DNS (0.1–30; default 3)")
     bulk = commands.add_parser("bulk-check", help="Verify native SSH upload/download through an explicit SSH profile")
     bulk.add_argument("--ssh-config", required=True, metavar="FILE", help="Trusted private OpenSSH config with identity, user, port and backend host pin")

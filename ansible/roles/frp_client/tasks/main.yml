@@ -64,7 +64,7 @@
 - name: Install the FRP client configuration
   ansible.builtin.template:
     src: frpc.toml.j2
-    dest: /etc/rbridge/frpc.toml
+    dest: "/etc/rbridge/{{ frp_client_config }}"
     owner: root
     group: "{{ frp_service_user }}"
     mode: "0640"
@@ -76,11 +76,11 @@
 - name: Install client services
   ansible.builtin.template:
     src: "{{ item }}.j2"
-    dest: "/etc/systemd/system/{{ item }}"
+    dest: "/etc/systemd/system/{{ frp_client_unit ~ '.service' if item == 'rbridge-client.service' else item }}"
     owner: root
     group: root
     mode: "0644"
-  loop: "{{ ['rbridge-transport.service', 'rbridge-client.service'] + (['rbridge-sshd.service'] if frp_managed_ssh else []) }}"
+  loop: "{{ (['rbridge-transport.service'] if frp_transport == 'ssh' else []) + ['rbridge-client.service'] + (['rbridge-sshd.service'] if frp_managed_ssh else []) }}"
   no_log: true
   diff: false
   notify:
@@ -138,6 +138,31 @@
     group: root
     mode: "0755"
 
+- name: Inspect the other transport's client units
+  ansible.builtin.stat:
+    path: "/etc/systemd/system/{{ item }}.service"
+  loop: "{{ ['rbridge-client', 'rbridge-transport'] if frp_transport == 'amneziawg' else ['rbridge-awg-client', 'rbridge-awg'] }}"
+  register: frp_other_units
+
+- name: Stop competing registrations before switching client transports
+  ansible.builtin.systemd_service:
+    name: "{{ item.item }}"
+    state: stopped
+    enabled: false
+  loop: "{{ frp_other_units.results }}"
+  loop_control:
+    label: "{{ item.item }}"
+  when: item.stat.exists
+
+- name: Pick up changed AmneziaWG settings
+  ansible.builtin.debug:
+    msg: AmneziaWG transport settings changed
+  changed_when: true
+  when:
+    - frp_transport == 'amneziawg'
+    - frp_awg_executable.changed or frp_awg_settings.changed or frp_awg_service.changed
+  notify: Restart FRP transport
+
 - name: Apply pending client changes
   ansible.builtin.meta: flush_handlers
 
@@ -147,4 +172,4 @@
     enabled: true
     state: started
     daemon_reload: true
-  loop: "{{ (['rbridge-sshd'] if frp_managed_ssh else []) + ['rbridge-transport', 'rbridge-client'] }}"
+  loop: "{{ (['rbridge-sshd'] if frp_managed_ssh else []) + [frp_transport_unit, frp_client_unit] }}"

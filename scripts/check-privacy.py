@@ -9,6 +9,7 @@ import subprocess
 import sys
 
 PATTERNS = {
+    "AmneziaWG key": re.compile(rb'["\x27]?(?:Private|Peer|header)["\x27]?\s*:\s*["\x27]?[0-9a-fA-F]{64}'),
     "private key": re.compile(rb"-----BEGIN (?:OPENSSH |RSA |EC |DSA |ENCRYPTED )?PRIVATE KEY-----"),
     "SSH public key": re.compile(rb"(?:ssh-ed25519|ssh-rsa|ecdsa-sha2-nistp\d+) [A-Za-z0-9+/=]{40,}"),
     "access token": re.compile(rb"(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{30,}|AKIA[A-Z0-9]{16})"),

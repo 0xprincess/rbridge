@@ -16,7 +16,7 @@ NOTES = (
     "Client sleep or shutdown, including WSL distribution shutdown, stops availability even when systemd units are enabled.",
 )
 STAGES = {
-    "transport": "SSH transport evidence",
+    "transport": "Transport evidence",
     "registration": "FRP proxy registration",
     "backend": "Backend connectivity/response",
     "public_ingress": "Public ingress connectivity/access-policy response",

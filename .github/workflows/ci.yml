@@ -24,6 +24,14 @@ jobs:
           python-version: ${{ matrix.python }}
       - run: python -m pip install -r requirements-dev.txt
       - run: python -m unittest discover -s tests -v
+      - name: Build and exercise AmneziaWG with two isolated local peers
+        if: matrix.python == '3.12'
+        working-directory: tools/awg-bridge
+        run: |
+          mkdir -p build
+          CGO_ENABLED=0 go build -buildvcs=false -trimpath -o build/awg-bridge .
+          go vet ./...
+          python -m unittest -v
       - run: python scripts/check-privacy.py --history
       - name: Check playbook syntax with documentation-only inventory
         env:

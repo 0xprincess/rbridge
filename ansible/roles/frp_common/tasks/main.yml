@@ -205,3 +205,9 @@
   no_log: true
   diff: false
   notify: Restart FRP authentication
+
+- name: Install the selected AmneziaWG transport
+  ansible.builtin.include_tasks: awg.yml
+  vars:
+    frp_awg_relay: "{{ 'frp_servers' in group_names }}"
+  when: frp_transport == 'amneziawg'

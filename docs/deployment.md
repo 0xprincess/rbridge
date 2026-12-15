@@ -219,11 +219,14 @@ public IPv6 listeners.
 | Variable | Default | Purpose |
 | --- | --- | --- |
 | `frp_server_address` | required | Relay IPv4 address or DNS name |
+| `frp_transport` | ssh | `ssh` or [`amneziawg`](../tools/awg-bridge/README.md) |
+| `frp_awg_port` | 51886 | AmneziaWG relay UDP port |
+| `frp_awg` | required for AmneziaWG | Generated private peer settings and controller binary pin |
 | `frp_managed_ssh` | true | Install the isolated key-only SSH service |
 | `frp_login_user` | required with managed SSH | Existing client login account |
 | `frp_backend_ssh_port` | 2222 | Managed SSH on client loopback |
 | `frp_server_port` | 7000 | Relay-loopback FRP control |
-| `frp_forward_port` | 17001 | Client-loopback SSH forwarding |
+| `frp_forward_port` | 17001 | Client-loopback transport forwarding |
 | `frp_relay_ssh_port` | 22 | Existing relay SSH service |
 | `frp_client_admin_port` | 17400 | Authenticated client-loopback status API |
 | `frp_server_admin_port` | 17401 | Authenticated relay-loopback status API |

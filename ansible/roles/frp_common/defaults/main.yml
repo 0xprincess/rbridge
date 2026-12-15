@@ -52,3 +52,9 @@ frp_client_admin_port: 17400
 frp_server_admin_port: 17401
 frp_backend_ssh_port: 2222
 frp_relay_ssh_port: 22
+# SSH remains the default for existing deployments.
+frp_transport: ssh
+frp_awg_port: 51886
+frp_transport_unit: "{{ 'rbridge-awg' if frp_transport == 'amneziawg' else 'rbridge-transport' }}"
+frp_client_unit: "{{ 'rbridge-awg-client' if frp_transport == 'amneziawg' else 'rbridge-client' }}"
+frp_client_config: "{{ 'frpc-awg.toml' if frp_transport == 'amneziawg' else 'frpc.toml' }}"
