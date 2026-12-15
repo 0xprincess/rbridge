@@ -17,6 +17,11 @@ families. The roles select packages and the native SSH unit by Ansible's
 | Suse | openSUSE Tumbleweed, Leap 16 | `zypper` | `sshd.service` |
 | Archlinux | Arch Linux | `pacman -S --needed` | `sshd.service` |
 
+For Fedora hosts running Python 3.15, install `python3.13` alongside the
+system interpreter and set `ansible_python_interpreter: /usr/bin/python3.13`
+for the host in your inventory. The pinned Ansible version otherwise fails
+during fact gathering.
+
 Arch does not support partial upgrades, so the roles never refresh pacman
 databases: run `pacman -Syu` before applying. Hosts without systemd (Alpine,
 Void, OpenRC Gentoo), immutable/declarative systems such as NixOS, and native

@@ -116,6 +116,11 @@ def test(container, folder):
     (folder / "known_hosts").write_text(known)
     (folder / "login_known_hosts").write_text(f"[{address}]:2222 {key[0]} {key[1]}\n")
     host = {"ansible_host": address, "ansible_user": "root"}
+    # Fedora's default Python 3.15 removed dataclasses._is_type, used by
+    # ansible-core 2.19 during fact gathering. Keep the system Python intact.
+    if container.exec('. /etc/os-release && test "$ID" = fedora', check=False).returncode == 0:
+        container.exec("dnf -y -q install python3.13 >/dev/null")
+        host["ansible_python_interpreter"] = "/usr/bin/python3.13"
     (folder / "inventory.json").write_text(json.dumps({"all": {"children": {
         "frp_servers": {"hosts": {"relay": host}}, "frp_clients": {"hosts": {"client": host}}}}}))
     (folder / "values.json").write_text(json.dumps({
